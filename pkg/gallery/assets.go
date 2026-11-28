@@ -51,8 +51,8 @@ func SystemThemesDirs() []string {
 //  3. Embedded themes compiled into the binary
 type ThemeFS struct {
 	themeName string
-	userFS    fs.FS // highest-priority on-disk theme (may be nil)
-	defaultFS fs.FS // fallback theme (embedded default or embedded named theme)
+	userFS    fs.FS // the named theme, on disk or embedded (may be nil)
+	defaultFS fs.FS // fallback: the embedded default theme
 }
 
 // NewThemeFS creates a ThemeFS for the given theme name.
@@ -103,7 +103,7 @@ func NewThemeFS(themeName, sourcePath string) (*ThemeFS, error) {
 	// Check embedded themes
 	if embeddedTheme, err := fs.Sub(assetsFS, "assets/themes/"+themeName); err == nil {
 		if _, err := fs.ReadDir(embeddedTheme, "."); err == nil {
-			t.defaultFS = embeddedTheme
+			t.userFS = embeddedTheme
 			return t, nil
 		}
 	}
