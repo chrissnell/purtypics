@@ -190,8 +190,8 @@ It takes one of two values:
 - `date`: oldest first, by EXIF date. If a file has no EXIF date, such
   as a video, its file time is used. This is the default.
 - `name`: by filename. Use it for files without dates, such as videos
-  named `01-intro.mp4` and `02-hike.mp4`. Pad the numbers with zeros,
-  because `10-` sorts before `2-`.
+  named `1-intro.mp4` and `2-hike.mp4`. Numbers sort as numbers, so
+  `2-` comes before `10-`.
 
 #### Themes
 

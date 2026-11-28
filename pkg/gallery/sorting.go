@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/cjs/purtypics/pkg/exif"
@@ -47,11 +48,45 @@ func (a *Album) SortPhotosByDate() {
 }
 
 // SortPhotosByName sorts photos by filename, for files without dates
-// such as videos named 01-intro.mp4 and 02-hike.mp4.
+// such as videos named 1-intro.mp4 and 2-hike.mp4. Numbers in a name
+// sort as numbers, so 2-hike.mp4 comes before 10-end.mp4.
 func (a *Album) SortPhotosByName() {
-	sort.Slice(a.Photos, func(i, j int) bool {
-		return a.Photos[i].Filename < a.Photos[j].Filename
+	sort.SliceStable(a.Photos, func(i, j int) bool {
+		return naturalLess(a.Photos[i].Filename, a.Photos[j].Filename)
 	})
+}
+
+// naturalLess compares two strings, but compares each run of digits by
+// its number value.
+func naturalLess(a, b string) bool {
+	for a != "" && b != "" {
+		da, db := digitPrefix(a), digitPrefix(b)
+		if da != "" && db != "" {
+			na, nb := strings.TrimLeft(da, "0"), strings.TrimLeft(db, "0")
+			if len(na) != len(nb) {
+				return len(na) < len(nb)
+			}
+			if na != nb {
+				return na < nb
+			}
+			a, b = a[len(da):], b[len(db):]
+			continue
+		}
+		if a[0] != b[0] {
+			return a[0] < b[0]
+		}
+		a, b = a[1:], b[1:]
+	}
+	return len(a) < len(b)
+}
+
+// digitPrefix returns the leading run of ASCII digits in s.
+func digitPrefix(s string) string {
+	i := 0
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	return s[:i]
 }
 
 func photoTime(p Photo) time.Time {
