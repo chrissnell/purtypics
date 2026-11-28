@@ -16,6 +16,11 @@
                      alt="{{.Title}}"
                      loading="lazy"
                      onerror="this.style.display='none'; this.parentElement.classList.add('no-image');">
+                {{else if index .Thumbnails "poster"}}
+                <img src="{{$.BasePath}}{{index .Thumbnails "poster"}}"
+                     alt="{{.Title}}"
+                     loading="lazy"
+                     onerror="this.style.display='none'; this.parentElement.classList.add('no-image');">
                 {{end}}
                 {{end}}
                 <div class="album-info-overlay">

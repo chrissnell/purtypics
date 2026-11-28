@@ -28,20 +28,26 @@ type Album struct {
 }
 
 // Cover returns the photo shown on the album card: the chosen cover, the
-// first photo or else the cover of the first subfolder.
+// first photo that is not a video, the cover of the first subfolder or
+// else the first video. A video has only a poster, often a dark frame.
 func (a *Album) Cover() *Photo {
 	for i := range a.Photos {
 		if a.Photos[i].Filename == a.CoverPhoto {
 			return &a.Photos[i]
 		}
 	}
-	if len(a.Photos) > 0 {
-		return &a.Photos[0]
+	for i := range a.Photos {
+		if !a.Photos[i].IsVideo {
+			return &a.Photos[i]
+		}
 	}
 	for _, c := range a.Children {
 		if p := c.Cover(); p != nil {
 			return p
 		}
+	}
+	if len(a.Photos) > 0 {
+		return &a.Photos[0]
 	}
 	return nil
 }

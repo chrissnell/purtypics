@@ -48,7 +48,10 @@ func TestScanDirectoryNested(t *testing.T) {
 
 func TestBuildTree(t *testing.T) {
 	albums := []Album{
-		{ID: "2019-dec", Rel: "2019/dec", Photos: []Photo{{Filename: "a.jpg"}}},
+		{ID: "2019-dec", Rel: "2019/dec", Photos: []Photo{
+			{Filename: "v.mp4", IsVideo: true},
+			{Filename: "a.jpg"},
+		}},
 		{ID: "2019-misc", Rel: "2019/misc", Photos: []Photo{{Filename: "b.jpg"}}},
 		{ID: "top", Rel: "top", Photos: []Photo{{Filename: "c.jpg"}}},
 	}
@@ -70,5 +73,12 @@ func TestBuildTree(t *testing.T) {
 	}
 	if crumbs := albums[1].Crumbs; len(crumbs) != 1 || crumbs[0] != folder {
 		t.Errorf("2019/misc crumbs: got %+v", crumbs)
+	}
+}
+
+func TestCoverVideoOnly(t *testing.T) {
+	a := Album{Photos: []Photo{{Filename: "v.mp4", IsVideo: true}}}
+	if c := a.Cover(); c == nil || c.Filename != "v.mp4" {
+		t.Errorf("got %+v, want v.mp4", c)
 	}
 }
