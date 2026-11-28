@@ -154,7 +154,19 @@ func (g *Generator) Generate() error {
 		
 		// Only include albums with visible photos
 		if len(album.Photos) > 0 {
-			album.SortPhotosByDate()
+			sortOrder := ""
+			if albumMeta != nil {
+				sortOrder = albumMeta.SortOrder
+			}
+			switch sortOrder {
+			case "name":
+				album.SortPhotosByName()
+			case "", "date":
+				album.SortPhotosByDate()
+			default:
+				log.Printf("album %s: unknown sort_order %q, sorting by date", album.Title, sortOrder)
+				album.SortPhotosByDate()
+			}
 			album.SetCreatedAtFromPhotos()
 			filteredAlbums = append(filteredAlbums, *album)
 		}
