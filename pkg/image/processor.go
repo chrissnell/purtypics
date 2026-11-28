@@ -77,30 +77,32 @@ func (p *Processor) ProcessImage(sourcePath, albumID, photoID string) (map[strin
 	thumbDir := filepath.Join(p.outputPath, "static", "thumbs", albumID)
 	specs := p.sizeSpecs()
 
-	// Cache check: if every thumb exists and is newer than source, skip decode.
-	thumbnails := make(map[string]string, len(specs))
-	allCached := true
-	for _, s := range specs {
-		name := fmt.Sprintf("%s_%s.jpg", photoID, s.name)
-		thumbPath := filepath.Join(thumbDir, name)
-		info, err := os.Stat(thumbPath)
-		if err != nil || info.ModTime().Before(sourceInfo.ModTime()) {
-			allCached = false
-			break
+	// Cache check: if every thumb this image needs exists and is newer than
+	// the source, skip the decode. Small images never get the sizes that
+	// would need upscaling, so the check must not wait for them.
+	if w, h, err := orientedDimensions(sourcePath); err == nil {
+		thumbnails := make(map[string]string, len(specs))
+		allCached := true
+		for _, s := range specs {
+			if !needsSize(w, h, s) {
+				continue
+			}
+			name := fmt.Sprintf("%s_%s.jpg", photoID, s.name)
+			info, err := os.Stat(filepath.Join(thumbDir, name))
+			if err != nil || info.ModTime().Before(sourceInfo.ModTime()) {
+				allCached = false
+				break
+			}
+			thumbnails[s.name] = path.Join("/static/thumbs", albumID, name)
 		}
-		thumbnails[s.name] = path.Join("/static/thumbs", albumID, name)
+		if allCached {
+			return thumbnails, w, h, nil
+		}
 	}
 
-	if allCached {
-		// Still need dimensions for templates. DecodeConfig reads headers only.
-		w, h, err := orientedDimensions(sourcePath)
-		if err != nil {
-			return thumbnails, 0, 0, nil // dimensions are best-effort
-		}
-		return thumbnails, w, h, nil
-	}
-
-	// Regenerate: decode once, resize N times.
+	// Regenerate: decode once, then resize from the largest size down.
+	// Each size is made from the previous result, not from the original,
+	// because resizing a full camera image four times dominates the run time.
 	img, err := imaging.Open(sourcePath, imaging.AutoOrientation(true))
 	if err != nil {
 		return nil, 0, 0, err
@@ -112,10 +114,11 @@ func (p *Processor) ProcessImage(sourcePath, albumID, photoID string) (map[strin
 		return nil, 0, 0, err
 	}
 
-	thumbnails = make(map[string]string, len(specs))
-	for _, s := range specs {
-		// Skip upscaling except for "small" (always produced for grid view).
-		if origWidth <= s.maxDim && origHeight <= s.maxDim && s.name != "small" {
+	thumbnails := make(map[string]string, len(specs))
+	src := image.Image(img)
+	for i := len(specs) - 1; i >= 0; i-- {
+		s := specs[i]
+		if !needsSize(origWidth, origHeight, s) {
 			continue
 		}
 
@@ -123,14 +126,22 @@ func (p *Processor) ProcessImage(sourcePath, albumID, photoID string) (map[strin
 		name := fmt.Sprintf("%s_%s.jpg", photoID, s.name)
 		thumbPath := filepath.Join(thumbDir, name)
 
-		resized := imaging.Resize(img, newWidth, newHeight, imaging.Lanczos)
+		resized := imaging.Resize(src, newWidth, newHeight, imaging.Lanczos)
 		if err := saveJPEG(thumbPath, resized, p.quality); err != nil {
 			return nil, 0, 0, err
 		}
 		thumbnails[s.name] = path.Join("/static/thumbs", albumID, name)
+		src = resized
 	}
 
 	return thumbnails, origWidth, origHeight, nil
+}
+
+// needsSize reports whether an image of w x h gets the thumbnail size s.
+// Sizes that would need upscaling are skipped, except "small", which the
+// grid view always needs.
+func needsSize(w, h int, s sizeSpec) bool {
+	return s.name == "small" || w > s.maxDim || h > s.maxDim
 }
 
 // scaleToFit computes dimensions that fit the source into a maxDim square
