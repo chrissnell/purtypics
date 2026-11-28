@@ -88,7 +88,7 @@ func (g *Generator) Generate() error {
 	}
 
 	// Find all albums
-	albums, err := ScanDirectory(g.SourcePath)
+	albums, err := ScanDirectory(g.SourcePath, g.OutputPath)
 	if err != nil {
 		return fmt.Errorf("failed to scan directory: %w", err)
 	}

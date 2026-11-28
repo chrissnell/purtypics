@@ -72,7 +72,7 @@ func (s *Server) StartWithListener(listener net.Listener) error {
 	s.metadata = meta
 
 	// Scan albums and sort by original photo dates
-	albums, err := gallery.ScanDirectory(s.SourcePath)
+	albums, err := gallery.ScanDirectory(s.SourcePath, s.OutputPath)
 	if err != nil {
 		return fmt.Errorf("scanning albums: %w", err)
 	}

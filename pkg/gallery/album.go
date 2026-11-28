@@ -2,6 +2,7 @@ package gallery
 
 import (
 	"html/template"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -51,38 +52,69 @@ var supportedFormats = map[string]bool{
 	".avi":  true,
 }
 
-// ScanDirectory finds all albums in a directory
-func ScanDirectory(rootPath string) ([]Album, error) {
-	var albums []Album
-
-	entries, err := os.ReadDir(rootPath)
+// ScanDirectory finds all albums under rootPath. Every directory that
+// holds photos is an album, at any depth. It skips directories that start
+// with "_" or ".", the themes directory at the root and outputPath. The
+// default output directory is inside rootPath and holds thumbnails.
+func ScanDirectory(rootPath, outputPath string) ([]Album, error) {
+	absOut, err := filepath.Abs(outputPath)
 	if err != nil {
 		return nil, err
 	}
 
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-
-		albumPath := filepath.Join(rootPath, entry.Name())
-		album, err := scanAlbum(albumPath)
+	var albums []Album
+	err = filepath.WalkDir(rootPath, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			continue // skip invalid albums
+			if p == rootPath {
+				return err
+			}
+			return nil // skip unreadable directories
+		}
+		if !d.IsDir() || p == rootPath {
+			return nil
 		}
 
+		rel, err := filepath.Rel(rootPath, p)
+		if err != nil {
+			return err
+		}
+		name := d.Name()
+		if strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") || rel == "themes" {
+			return filepath.SkipDir
+		}
+		if abs, err := filepath.Abs(p); err == nil && abs == absOut {
+			return filepath.SkipDir
+		}
+
+		album, err := scanAlbum(p, filepath.ToSlash(rel))
+		if err != nil {
+			return nil // skip invalid albums
+		}
 		if len(album.Photos) > 0 {
 			albums = append(albums, album)
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	return albums, nil
 }
 
-func scanAlbum(path string) (Album, error) {
+// scanAlbum reads the photos of one album. rel is the album directory
+// relative to the source root, with "/" separators. The output has one
+// flat directory per album, so the ID joins the path segments with "-".
+func scanAlbum(path, rel string) (Album, error) {
+	segments := strings.Split(rel, "/")
+	titles := make([]string, len(segments))
+	for i, seg := range segments {
+		titles[i] = formatTitle(seg)
+	}
+
 	album := Album{
-		ID:    filepath.Base(path),
-		Title: formatTitle(filepath.Base(path)),
+		ID:    strings.Join(segments, "-"),
+		Title: strings.Join(titles, " / "),
 		Path:  path,
 	}
 

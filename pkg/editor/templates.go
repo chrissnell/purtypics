@@ -1059,7 +1059,7 @@ function renderAlbums() {
             }
         });
 
-        const albumName = album.path.split('/').pop();
+        const albumName = album.relativePath;
         const coverImage = album.coverPhoto || (album.photos && album.photos.length > 0 ? album.photos[0] : 'placeholder.jpg');
 
         card.innerHTML = ` + "`" + `
@@ -1109,6 +1109,12 @@ function populateAlbumSelect() {
     }
 }
 
+// albumRel returns the album directory relative to the source root.
+// Nested albums need the whole path, not only the last segment.
+function albumRel(albumPath) {
+    return albums.find(a => a.path === albumPath).relativePath;
+}
+
 // Load photos for selected album
 async function loadPhotos(albumPath) {
     if (!albumPath) {
@@ -1117,7 +1123,7 @@ async function loadPhotos(albumPath) {
     }
     
     try {
-        const albumName = albumPath.split('/').pop();
+        const albumName = albumRel(albumPath);
         const response = await fetch('/api/photos/' + albumName);
         const photos = await response.json();
         
@@ -1132,7 +1138,7 @@ function renderPhotos(photos, albumPath) {
     const container = document.getElementById('photos-list');
     container.innerHTML = '';
     
-    const albumName = albumPath.split('/').pop();
+    const albumName = albumRel(albumPath);
     
     photos.forEach(photo => {
         const card = document.createElement('div');
@@ -1180,7 +1186,7 @@ async function loadCoverPhotoOptions(album) {
     selector.innerHTML = '<div style="text-align: center; padding: 20px;">Loading photos...</div>';
     
     try {
-        const albumName = album.path.split('/').pop();
+        const albumName = album.relativePath;
         const response = await fetch('/api/photos/' + albumName);
         const photos = await response.json();
         
@@ -1238,7 +1244,7 @@ function selectCoverPhoto(filename, albumName) {
 
 // Edit photo
 function editPhoto(photo, albumPath) {
-    const albumName = albumPath.split('/').pop();
+    const albumName = albumRel(albumPath);
     document.getElementById('photo-path').value = photo.path;
     document.getElementById('photo-title').value = photo.title;
     document.getElementById('photo-description').value = photo.description || '';
