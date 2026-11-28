@@ -173,6 +173,8 @@ albums:
     title: "Summer Vacation 2024"
     description: "Trip to the mountains"
     cover_photo: "IMG_001.jpg"
+  videos:
+    sort_order: name
     
 photos:
   vacation-2024/IMG_001.jpg:
@@ -180,6 +182,16 @@ photos:
     description: "Early morning hike was worth it!"
     favorite: true
 ```
+
+The album key is the album directory relative to the source, for
+example `2019/videos`. `sort_order` sets the photo order in an album.
+It takes one of two values:
+
+- `date`: oldest first, by EXIF date. If a file has no EXIF date, such
+  as a video, its file time is used. This is the default.
+- `name`: by filename. Use it for files without dates, such as videos
+  named `01-intro.mp4` and `02-hike.mp4`. Pad the numbers with zeros,
+  because `10-` sorts before `2-`.
 
 #### Themes
 

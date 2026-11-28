@@ -46,6 +46,14 @@ func (a *Album) SortPhotosByDate() {
 	})
 }
 
+// SortPhotosByName sorts photos by filename, for files without dates
+// such as videos named 01-intro.mp4 and 02-hike.mp4.
+func (a *Album) SortPhotosByName() {
+	sort.Slice(a.Photos, func(i, j int) bool {
+		return a.Photos[i].Filename < a.Photos[j].Filename
+	})
+}
+
 func photoTime(p Photo) time.Time {
 	if p.EXIF != nil && !p.EXIF.DateTime.IsZero() {
 		return p.EXIF.DateTime

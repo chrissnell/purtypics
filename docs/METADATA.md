@@ -47,7 +47,7 @@ albums:
     description: "Album description"
     cover_photo: "specific-photo.jpg"
     hidden: false
-    sort_order: "date"  # Options: date, name, custom
+    sort_order: "date"  # date (default) or name
     tags:
       - vacation
       - family
@@ -76,8 +76,7 @@ photos:
 - `description`: Album description
 - `cover_photo`: Filename of the photo to use as album cover
 - `hidden`: Whether to hide this album (true/false)
-- `sort_order`: How to sort photos ("date", "name", "custom")
-- `custom_order`: Array of filenames when using custom sort
+- `sort_order`: How to sort photos: `date` (default, by EXIF date) or `name` (by filename)
 - `tags`: Array of tags for categorization
 
 ### Photo Metadata
@@ -85,7 +84,6 @@ photos:
 - `description`: Photo description  
 - `hidden`: Whether to hide this photo (true/false)
 - `tags`: Array of tags for categorization
-- `sort_index`: Number for custom ordering
 
 ## Usage Examples
 
@@ -104,16 +102,11 @@ albums:
     cover_photo: "sunset-beach.jpg"
 ```
 
-### Custom Photo Order
+### Sort by Filename
 ```yaml
 albums:
-  "wedding":
-    sort_order: "custom"
-    custom_order:
-      - "ceremony-start.jpg"
-      - "vows.jpg"
-      - "first-kiss.jpg"
-      - "reception.jpg"
+  "videos":
+    sort_order: "name"   # 01-intro.mp4, 02-hike.mp4, ...
 ```
 
 ## Workflow
