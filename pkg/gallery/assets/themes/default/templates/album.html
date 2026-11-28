@@ -1,18 +1,22 @@
 <header class="album-header">
     <nav class="breadcrumb">
         <a href="../" class="back-link">← Back to Gallery</a>
+        {{range .Album.Crumbs}} / <a href="../{{.ID}}/">{{.Title}}</a>{{end}}
     </nav>
     <h1 class="album-title">{{.Album.Title}}</h1>
     {{if .Album.Description}}
     <p class="album-description">{{.Album.Description}}</p>
     {{end}}
-    {{if .Album.CreatedAt}}
+    {{if not .Album.CreatedAt.IsZero}}
     <time class="album-date" datetime="{{.Album.CreatedAt.Format "2006-01-02"}}">
         {{.Album.CreatedAt.Format "January 2, 2006"}}
     </time>
     {{end}}
 </header>
 
+{{if .Cards}}{{template "album-grid" .}}{{end}}
+
+{{if .Album.Photos}}
 <div class="masonry-grid" id="photos-grid">
     <div class="grid-sizer"></div>
     {{range .Album.Photos}}
@@ -62,3 +66,4 @@
     </div>
     {{end}}
 </div>
+{{end}}

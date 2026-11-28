@@ -4,6 +4,7 @@ import (
 	"html/template"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -21,6 +22,70 @@ type Album struct {
 	Thumbnail   string // photo ID for album thumbnail
 	CoverPhoto  string // custom cover photo from metadata
 	CreatedAt   time.Time
+	Rel         string   // directory relative to the source, "/" separated
+	Children    []*Album // subfolders, set by buildTree
+	Crumbs      []*Album // parent folders from the top down, set by buildTree
+}
+
+// Cover returns the photo shown on the album card: the chosen cover, the
+// first photo or else the cover of the first subfolder.
+func (a *Album) Cover() *Photo {
+	for i := range a.Photos {
+		if a.Photos[i].Filename == a.CoverPhoto {
+			return &a.Photos[i]
+		}
+	}
+	if len(a.Photos) > 0 {
+		return &a.Photos[0]
+	}
+	for _, c := range a.Children {
+		if p := c.Cover(); p != nil {
+			return p
+		}
+	}
+	return nil
+}
+
+// buildTree links each album to its parent folder. A parent folder without
+// photos gets its own page, so it is added to the pages. It returns every
+// page and the top-level entries, both in the order of albums.
+func buildTree(albums []Album) (pages, top []*Album) {
+	byRel := make(map[string]*Album, len(albums))
+	for i := range albums {
+		pages = append(pages, &albums[i])
+		byRel[albums[i].Rel] = &albums[i]
+	}
+
+	var attach func(a *Album)
+	attach = func(a *Album) {
+		parentRel := path.Dir(a.Rel)
+		if parentRel == "." {
+			top = append(top, a)
+			return
+		}
+		p, ok := byRel[parentRel]
+		if !ok {
+			p = &Album{
+				ID:    strings.ReplaceAll(parentRel, "/", "-"),
+				Title: formatTitle(path.Base(parentRel)),
+				Rel:   parentRel,
+			}
+			byRel[parentRel] = p
+			pages = append(pages, p)
+			attach(p)
+		}
+		p.Children = append(p.Children, a)
+	}
+	for _, a := range pages[:len(albums)] {
+		attach(a)
+	}
+
+	for _, a := range pages {
+		for rel := path.Dir(a.Rel); rel != "."; rel = path.Dir(rel) {
+			a.Crumbs = append([]*Album{byRel[rel]}, a.Crumbs...)
+		}
+	}
+	return pages, top
 }
 
 // Photo represents a single photo
@@ -105,20 +170,16 @@ func ScanDirectory(rootPath, outputPath string) ([]Album, error) {
 // scanAlbum reads the photos of one album. rel is the album directory
 // relative to the source root, with "/" separators. The output has one
 // flat directory per album, so the ID joins the path segments with "-".
-func scanAlbum(path, rel string) (Album, error) {
-	segments := strings.Split(rel, "/")
-	titles := make([]string, len(segments))
-	for i, seg := range segments {
-		titles[i] = formatTitle(seg)
-	}
-
+// The title is the directory name, and the page shows its parents.
+func scanAlbum(dir, rel string) (Album, error) {
 	album := Album{
-		ID:    strings.Join(segments, "-"),
-		Title: strings.Join(titles, " / "),
-		Path:  path,
+		ID:    strings.ReplaceAll(rel, "/", "-"),
+		Title: formatTitle(path.Base(rel)),
+		Path:  dir,
+		Rel:   rel,
 	}
 
-	entries, err := os.ReadDir(path)
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return album, err
 	}
@@ -137,7 +198,7 @@ func scanAlbum(path, rel string) (Album, error) {
 			ID:       strings.TrimSuffix(entry.Name(), ext),
 			Filename: entry.Name(),
 			Title:    strings.TrimSuffix(entry.Name(), ext),
-			Path:     filepath.Join(path, entry.Name()),
+			Path:     filepath.Join(dir, entry.Name()),
 			IsVideo:  isVideoFormat(ext),
 		}
 		

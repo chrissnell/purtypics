@@ -33,7 +33,7 @@ func TestScanDirectoryNested(t *testing.T) {
 	}
 
 	want := map[string]string{
-		"2019-december-3_Months": "2019 / december / 3 Months",
+		"2019-december-3_Months": "3 Months",
 		"top":                    "top",
 	}
 	if len(albums) != len(want) {
@@ -43,5 +43,32 @@ func TestScanDirectoryNested(t *testing.T) {
 		if want[a.ID] != a.Title {
 			t.Errorf("album %q: title %q, want %q", a.ID, a.Title, want[a.ID])
 		}
+	}
+}
+
+func TestBuildTree(t *testing.T) {
+	albums := []Album{
+		{ID: "2019-dec", Rel: "2019/dec", Photos: []Photo{{Filename: "a.jpg"}}},
+		{ID: "2019-misc", Rel: "2019/misc", Photos: []Photo{{Filename: "b.jpg"}}},
+		{ID: "top", Rel: "top", Photos: []Photo{{Filename: "c.jpg"}}},
+	}
+
+	pages, top := buildTree(albums)
+
+	if len(pages) != 4 {
+		t.Fatalf("got %d pages, want 4", len(pages))
+	}
+	if len(top) != 2 || top[0].ID != "2019" || top[1].ID != "top" {
+		t.Fatalf("top: got %+v, want 2019 then top", top)
+	}
+	folder := top[0]
+	if len(folder.Children) != 2 || folder.Title != "2019" {
+		t.Errorf("folder 2019: got %+v", folder)
+	}
+	if c := folder.Cover(); c == nil || c.Filename != "a.jpg" {
+		t.Errorf("folder 2019 cover: got %+v, want a.jpg", c)
+	}
+	if crumbs := albums[1].Crumbs; len(crumbs) != 1 || crumbs[0] != folder {
+		t.Errorf("2019/misc crumbs: got %+v", crumbs)
 	}
 }
