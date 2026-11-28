@@ -138,15 +138,15 @@ func (g *Generator) Generate() error {
 			g.ProgressCallback(i+1, len(albums), fmt.Sprintf("Processing album: %s", album.Title))
 		}
 		
+		// A file that fails is left out, and the rest of the album still shows.
 		if err := g.processAlbum(album); err != nil {
-			log.Printf("Error processing album %s: %v", album.Title, err)
-			continue
+			log.Printf("Skipped files in album %s: %v", album.Title, err)
 		}
 		
-		// Filter out hidden photos
+		// Filter out hidden photos and files that failed
 		visiblePhotos := make([]Photo, 0, len(album.Photos))
 		for _, photo := range album.Photos {
-			if photo.Path != "" { // Non-empty path means it wasn't marked as hidden
+			if photo.Path != "" { // Empty path means hidden or failed
 				visiblePhotos = append(visiblePhotos, photo)
 			}
 		}
@@ -248,6 +248,7 @@ func (g *Generator) processAlbum(album *Album) error {
 					}
 				} else {
 					// If thumbnail extraction fails, skip this video
+					photo.Path = ""
 					mu.Lock()
 					errors = append(errors, fmt.Errorf("video %s: %v", photo.Filename, err))
 					mu.Unlock()
@@ -257,6 +258,7 @@ func (g *Generator) processAlbum(album *Album) error {
 				// Handle image processing: single decode gives thumbs + oriented dims.
 				thumbs, width, height, err := g.imageProcessor.ProcessImage(photo.Path, album.ID, photo.ID)
 				if err != nil {
+					photo.Path = "" // dropped with the hidden photos
 					mu.Lock()
 					errors = append(errors, fmt.Errorf("photo %s: %w", photo.Filename, err))
 					mu.Unlock()
