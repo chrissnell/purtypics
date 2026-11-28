@@ -16,7 +16,7 @@ type GalleryData struct {
 	Description string
 	Author      string
 	Copyright   string
-	Albums      []Album
+	Albums      []*Album // top-level entries
 }
 
 // HTMLTemplateData represents the data passed to HTML templates
@@ -27,6 +27,7 @@ type HTMLTemplateData struct {
 	Content     template.HTML
 	Gallery     *GalleryData
 	Album       *Album
+	Cards       []*Album // album cards to show on the page
 	Version     string
 	CommitHash  string
 }
@@ -60,11 +61,13 @@ func (g *Generator) GenerateHTMLFromTemplates(albums []Album) error {
 		return fmt.Errorf("failed to copy static assets: %w", err)
 	}
 
+	pages, top := buildTree(albums)
+
 	// Create gallery data
 	galleryData := &GalleryData{
 		Title:       g.SiteTitle,
 		Description: "",
-		Albums:      albums,
+		Albums:      top,
 	}
 
 	// Use metadata if available
@@ -83,9 +86,9 @@ func (g *Generator) GenerateHTMLFromTemplates(albums []Album) error {
 	}
 
 	// Generate album pages
-	for i := range albums {
-		if err := g.generateAlbumPage(tmpl, &albums[i], galleryData); err != nil {
-			return fmt.Errorf("failed to generate album page for %s: %w", albums[i].ID, err)
+	for _, album := range pages {
+		if err := g.generateAlbumPage(tmpl, album, galleryData); err != nil {
+			return fmt.Errorf("failed to generate album page for %s: %w", album.ID, err)
 		}
 	}
 
@@ -141,7 +144,9 @@ func (g *Generator) generateIndexPage(tmpl *template.Template, galleryData *Gall
 	// Render the index content
 	var contentBuf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&contentBuf, "index.html", HTMLTemplateData{
-		Gallery: galleryData,
+		Gallery:  galleryData,
+		BasePath: ".",
+		Cards:    galleryData.Albums,
 	}); err != nil {
 		return fmt.Errorf("failed to render index content: %w", err)
 	}
@@ -175,8 +180,10 @@ func (g *Generator) generateAlbumPage(tmpl *template.Template, album *Album, gal
 	// Render the album content
 	var contentBuf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&contentBuf, "album.html", HTMLTemplateData{
-		Album:   album,
-		Gallery: galleryData,
+		Album:    album,
+		Gallery:  galleryData,
+		BasePath: "..",
+		Cards:    album.Children,
 	}); err != nil {
 		return fmt.Errorf("failed to render album content: %w", err)
 	}
